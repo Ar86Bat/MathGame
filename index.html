@@ -1,0 +1,222 @@
+<!-- Final Version of the Chocolate Game (no TTS, working sounds) -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Chocolate Division Game</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+  <style>
+    body {
+      font-family: 'Fredoka One', cursive;
+      background: url('https://www.transparenttextures.com/patterns/lined-paper.png') repeat, #fceabb;
+      text-align: center;
+      padding: 20px;
+      color: #333;
+    }
+    .game-container {
+      max-width: 500px;
+      margin: auto;
+      background: #fff8e1;
+      padding: 25px;
+      border-radius: 20px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+      position: relative;
+    }
+    h1 {
+      color: #d35400;
+      font-size: 28px;
+      margin-bottom: 20px;
+    }
+    input, button {
+      padding: 12px 15px;
+      margin: 8px;
+      font-size: 16px;
+      border-radius: 12px;
+      border: none;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    button {
+      background-color: #ffb347;
+      color: white;
+      cursor: pointer;
+    }
+    button:hover {
+      background-color: #ffa000;
+    }
+    #status {
+      margin-top: 15px;
+      font-weight: bold;
+    }
+    .highlight {
+      color: green;
+      font-weight: bold;
+    }
+    .level-number {
+      color: red;
+      font-weight: bold;
+    }
+    #problem {
+      font-size: 18px;
+      margin-bottom: 10px;
+    }
+    input::placeholder {
+      font-family: 'Fredoka One', cursive;
+    }
+    .character-img {
+      width: 60px;
+      position: absolute;
+    }
+    .teacher-img {
+      top: -40px;
+      left: -20px;
+    }
+    .student-img {
+      bottom: -40px;
+      right: -20px;
+    }
+    .choco-img {
+      width: 100px;
+      margin: 10px auto;
+    }
+  </style>
+</head>
+<body>
+  <div class="game-container">
+    <img src="https://cdn-icons-png.flaticon.com/512/1830/1830651.png" alt="Teacher" class="character-img teacher-img">
+    <img src="https://cdn-icons-png.flaticon.com/512/3075/3075977.png" alt="Student" class="character-img student-img">
+    <h1>🍫 Chocolate Division Game 🍫</h1>
+    <img src="https://cdn-icons-png.flaticon.com/512/1046/1046857.png" alt="Chocolate" class="choco-img">
+
+    <p id="chronometer" style="font-size: 18px; color: #444; margin: 10px 0;"></p>
+    <p id="problem"></p>
+    <input type="number" id="guessEach" placeholder="👧 Each student gets"> <br>
+    <input type="number" id="guessTeacher" placeholder="👩‍🏫 Teacher gets"> <br>
+    <button onclick="checkAnswer()">✅ Submit</button>
+    <button onclick="finishGame()">🛑 Finish Game</button>
+    <p id="status"></p>
+  </div>
+
+  <!-- Working Sound Effects -->
+  <audio id="correctSound" src="https://cdn.pixabay.com/audio/2022/03/15/audio_50f0e5179c.mp3" preload="auto"></audio>
+  <audio id="wrongSound" src="https://cdn.pixabay.com/audio/2023/03/30/audio_d69a14d178.mp3" preload="auto"></audio>
+  <audio id="finishSound" src="https://cdn.pixabay.com/audio/2022/03/02/audio_2ac287493b.mp3" preload="auto"></audio>
+
+  <script>
+    let level = 1;
+    let score = 0;
+    let wrongAttempts = 0;
+    let bars, piecesPerBar, students, totalPieces, eachGets, teacherGets;
+    let startTime;
+    let totalTime = 0;
+    let totalRounds = 0;
+    let timerInterval;
+    let secondsElapsed = 0;
+
+    const chronometer = document.getElementById("chronometer");
+    const correctSound = document.getElementById("correctSound");
+    const wrongSound = document.getElementById("wrongSound");
+    const finishSound = document.getElementById("finishSound");
+
+    function highlightNumber(n) {
+      return `<span class='highlight'>${n}</span>`;
+    }
+
+    function startChronometer() {
+      clearInterval(timerInterval);
+      secondsElapsed = 0;
+      chronometer.textContent = `⏱ Time: ${secondsElapsed}s`;
+      timerInterval = setInterval(() => {
+        secondsElapsed++;
+        chronometer.textContent = `⏱ Time: ${secondsElapsed}s`;
+      }, 1000);
+    }
+
+    function stopChronometer() {
+      clearInterval(timerInterval);
+    }
+
+    function generateProblem() {
+      bars = Math.floor(Math.random() * (level + 3)) + Math.max(2, level);
+      piecesPerBar = Math.floor(Math.random() * 6) + 5;
+      students = Math.floor(Math.random() * (level + 3)) + Math.max(3, level);
+
+      totalPieces = bars * piecesPerBar;
+      eachGets = Math.floor(totalPieces / students);
+      teacherGets = totalPieces % students;
+
+      document.getElementById("problem").innerHTML =
+        `Level <span class='level-number'>${level}</span>:<br>` +
+        `The teacher brings ${highlightNumber(bars)} bars of chocolate.<br>` +
+        `Each bar has ${highlightNumber(piecesPerBar)} pieces.<br>` +
+        `There are ${highlightNumber(students)} students.`;
+
+      document.getElementById("guessEach").value = "";
+      document.getElementById("guessTeacher").value = "";
+      document.getElementById("status").textContent = "";
+
+      startTime = new Date();
+      startChronometer();
+    }
+
+    function smallConfetti() {
+      confetti({ particleCount: 60, spread: 60, origin: { y: 0.6 } });
+    }
+
+    function bigConfetti() {
+      confetti({ particleCount: 200, spread: 100, origin: { y: 0.4 } });
+    }
+
+    function checkAnswer() {
+      const guessEach = parseInt(document.getElementById("guessEach").value);
+      const guessTeacher = parseInt(document.getElementById("guessTeacher").value);
+
+      const endTime = new Date();
+      const timeTaken = Math.round((endTime - startTime) / 1000);
+      totalTime += timeTaken;
+      totalRounds++;
+      stopChronometer();
+
+      if (guessEach === eachGets && guessTeacher === teacherGets) {
+        correctSound.play();
+        smallConfetti();
+        score += 10;
+        level++;
+        wrongAttempts = 0;
+        document.getElementById("status").innerHTML =
+          `✅ Correct! You answered in ${highlightNumber(timeTaken)} seconds.`;
+        setTimeout(generateProblem, 2500);
+      } else {
+        wrongSound.play();
+        wrongAttempts++;
+        let message = `❌ Wrong! You answered in ${highlightNumber(timeTaken)} seconds.<br>` +
+                      `Each: ${highlightNumber(eachGets)}, Teacher: ${highlightNumber(teacherGets)}.`;
+
+        if (wrongAttempts >= 3 && level > 1) {
+          level--;
+          wrongAttempts = 0;
+          message += `<br>⚠️ Too many wrong answers. Dropping back to level <span class='level-number'>${level}</span>.`;
+        }
+
+        document.getElementById("status").innerHTML = message;
+        setTimeout(generateProblem, 3500);
+      }
+    }
+
+    function finishGame() {
+      let avgTime = totalRounds > 0 ? (totalTime / totalRounds).toFixed(1) : 0;
+      finishSound.play();
+      bigConfetti();
+      stopChronometer();
+      document.getElementById("status").innerHTML =
+        `🏁 Game Finished!<br>` +
+        `You reached level <span class='level-number'>${level}</span>.<br>` +
+        `Average response time: ${highlightNumber(avgTime)} seconds.`;
+      document.getElementById("problem").innerHTML = "";
+    }
+
+    generateProblem();
+  </script>
+</body>
+</html>
